@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Town Folk Gamer Gauntlet</title>
+    <style>
+        :root { --gold: #ffd700; --silver: #c0c0c0; --bronze: #cd7f32; --total: #00d4ff; --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; --danger: #ff4d4d; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; text-align: center; }
+        
+        nav { margin-bottom: 30px; display: flex; justify-content: center; flex-wrap: wrap; }
+        button.nav-btn { background: #333; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; margin: 5px; font-weight: bold; transition: 0.2s; }
+        button.nav-btn.active { background: #007bff; }
+        .admin-btn { background: #222 !important; border: 1px dashed #444 !important; opacity: 0.5; }
+
+        .page { display: none; max-width: 650px; margin: 0 auto; background: var(--card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .page.active { display: block; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; border-bottom: 1px solid #333; text-align: left; }
+        .medal-count { font-weight: bold; text-align: center; width: 45px; }
+        .total-col { color: var(--total); font-weight: 800; border-left: 1px solid #333; }
+        
+        /* History Styling */
+        .history-list { text-align: left; }
+        .history-card { background: #2a2a2a; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #444; position: relative; }
+        .history-card strong { font-size: 1.1rem; color: #fff; display: block; margin-bottom: 5px; }
+        
+        /* Admin Form */
+        .form-group { margin-bottom: 15px; text-align: left; }
+        select, input { width: 100%; padding: 12px; background: #2a2a2a; border: 1px solid #444; color: white; border-radius: 5px; box-sizing: border-box; }
+        .save-btn { width: 100%; background: #28a745; color: white; border: none; padding: 15px; border-radius: 5px; cursor: pointer; font-size: 1rem; font-weight: bold; }
+        .del-btn { background: var(--danger); color: white; border: none; border-radius: 4px; padding: 5px 10px; cursor: pointer; position: absolute; right: 15px; top: 15px; }
+    </style>
+</head>
+<body>
+
+    <h1>Town Folk Gamer Gauntlet</h1>
+
+    <nav>
+        <button class="nav-btn active" onclick="showPage('stats')">Leaderboard</button>
+        <button class="nav-btn" onclick="showPage('history')">Match History</button>
+        <button class="nav-btn admin-btn" onclick="checkAdmin()">Admin Lock 🔒</button>
+    </nav>
+
+    <section id="stats" class="page active">
+        <h2>Overall Standings</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Player</th>
+                    <th style="color:var(--gold); text-align:center;">G</th>
+                    <th style="color:var(--silver); text-align:center;">S</th>
+                    <th style="color:var(--bronze); text-align:center;">B</th>
+                    <th style="color:var(--total); text-align:center;">Total</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+        </table>
+    </section>
+
+    <section id="history" class="page">
+        <h2>Match Log</h2>
+        <div id="read-only-history" class="history-list"></div>
+    </section>
+
+    <section id="admin" class="page">
+        <h2>Admin Console</h2>
+        <div class="form-group">
+            <label>Game Title</label>
+            <input type="text" id="game-name" placeholder="e.g. Call of Duty">
+        </div>
+        <div class="form-group">
+            <label style="color:var(--gold)">🥇 Gold</label>
+            <select id="p1" class="player-select"></select>
+        </div>
+        <div class="form-group">
+            <label style="color:var(--silver)">🥈 Silver</label>
+            <select id="p2" class="player-select"></select>
+        </div>
+        <div class="form-group">
+            <label style="color:var(--bronze)">🥉 Bronze</label>
+            <select id="p3" class="player-select"></select>
+        </div>
+        <button class="save-btn" onclick="saveGame()">Confirm Results</button>
+        
+        <hr style="margin: 30px 0; border: 0; border-top: 1px solid #444;">
+        <h3>Delete/Manage Games</h3>
+        <div id="admin-history-list"></div>
+    </section>
+
+    <script>
+        const players = ["Aron", "Jacob", "Andrew", "Maddie", "John", "Evan"];
+        let games = JSON.parse(localStorage.getItem('gauntletData')) || [];
+        const ADMIN_PASS = "1234"; // Set your password here
+
+        // Setup Selects
+        document.querySelectorAll('.player-select').forEach(s => {
+            players.forEach(p => {
+                let opt = document.createElement('option');
+                opt.value = p; opt.innerText = p;
+                s.appendChild(opt);
+            });
+        });
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            // Highlight button
+            const btnIndex = (pageId === 'stats') ? 0 : (pageId === 'history') ? 1 : 2;
+            document.querySelectorAll('.nav-btn')[btnIndex].classList.add('active');
+
+            if(pageId === 'stats') updateStats();
+            if(pageId === 'history') renderHistory(false);
+            if(pageId === 'admin') renderHistory(true);
+        }
+
+        function checkAdmin() {
+            const pass = prompt("Enter Admin Password:");
+            if (pass === ADMIN_PASS) {
+                showPage('admin');
+            } else {
+                alert("Incorrect Password!");
+            }
+        }
+
+        function saveGame() {
+            const title = document.getElementById('game-name').value || "Unnamed Game";
+            const g = document.getElementById('p1').value;
+            const s = document.getElementById('p2').value;
+            const b = document.getElementById('p3').value;
+
+            if(g === s || g === b || s === b) return alert("Error: Duplicate players!");
+
+            games.push({ name: title, gold: g, silver: s, bronze: b });
+            localStorage.setItem('gauntletData', JSON.stringify(games));
+            document.getElementById('game-name').value = "";
+            renderHistory(true);
+            alert("Match recorded!");
+        }
+
+        function deleteGame(index) {
+            const actualIndex = (games.length - 1) - index;
+            if(confirm("Delete this match?")) {
+                games.splice(actualIndex, 1);
+                localStorage.setItem('gauntletData', JSON.stringify(games));
+                renderHistory(true);
+            }
+        }
+
+        function updateStats() {
+            const tableBody = document.getElementById('leaderboard-body');
+            tableBody.innerHTML = "";
+            
+            const totals = players.map(p => {
+                const g = games.filter(game => game.gold === p).length;
+                const s = games.filter(game => game.silver === p).length;
+                const b = games.filter(game => game.bronze === p).length;
+                return { name: p, gold: g, silver: s, bronze: b, sum: g + s + b };
+            }).sort((a, b) => b.gold - a.gold || b.sum - a.sum);
+
+            totals.forEach(t => {
+                tableBody.innerHTML += `<tr>
+                    <td>${t.name}</td>
+                    <td class="medal-count">${t.gold}</td>
+                    <td class="medal-count">${t.silver}</td>
+                    <td class="medal-count">${t.bronze}</td>
+                    <td class="medal-count total-col">${t.sum}</td>
+                </tr>`;
+            });
+        }
+
+        function renderHistory(isAdmin) {
+            const container = isAdmin ? document.getElementById('admin-history-list') : document.getElementById('read-only-history');
+            if (games.length === 0) {
+                container.innerHTML = "<p style='color:#666'>No history yet.</p>";
+                return;
+            }
+
+            container.innerHTML = games.slice().reverse().map((g, i) => `
+                <div class="history-card">
+                    <strong>${g.name}</strong>
+                    🥇 ${g.gold} | 🥈 ${g.silver} | 🥉 ${g.bronze}
+                    ${isAdmin ? `<button class="del-btn" onclick="deleteGame(${i})">Delete</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Initial Load
+        updateStats();
+    </script>
+</body>
+</html>

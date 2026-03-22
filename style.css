@@ -1,0 +1,45 @@
+body {
+    background-color: #1a1a2e;
+    color: white;
+    font-family: 'Segoe UI', sans-serif;
+    text-align: center;
+}
+
+.podium {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 20px;
+    margin: 40px 0;
+}
+
+.rank {
+    width: 120px;
+    border-radius: 10px 10px 0 0;
+    padding: 20px;
+}
+
+.gold { background: #ffd700; color: black; height: 150px; }
+.silver { background: #c0c0c0; color: black; height: 120px; }
+.bronze { background: #cd7f32; color: black; height: 100px; }
+
+.medal { font-weight: bold; font-size: 1.5rem; }
+
+.controls, .stats {
+    background: #16213e;
+    padding: 20px;
+    margin: 20px auto;
+    width: 80%;
+    border-radius: 8px;
+}
+
+table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 10px;
+    border-bottom: 1px solid #0f3460;
+}
